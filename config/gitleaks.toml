@@ -1,0 +1,16 @@
+# 【共通 gitleaks 既定の設定】PJ に .gitleaks.toml がなければこれを使う。
+# gitleaks の標準ルールをそのまま使い、テスト用の作り物の値だけを許可する。
+title = "security-baseline"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "テスト用の作り物の値（example.test ドメインや 0123456789AB のような並び）"
+regexTarget = "match"
+regexes = [
+  '''0123456789AB''',
+  '''cs_t[0-9]+_[a-z]+''',
+  '''example\.test''',
+]
+# 本物らしい鍵は許可しない。迷ったら許可せず、PJ の .gitleaksignore にフィンガープリントを理由つきで書く。

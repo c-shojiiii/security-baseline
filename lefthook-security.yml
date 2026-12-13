@@ -1,0 +1,26 @@
+# 【共通 ローカル検査】各PJの lefthook.yml から remotes で読み込む。ここに書いた内容が全PJに効く。
+# 位置づけ: ローカルは「GitHub に送る前に止める関所」。GitHub の検査は「送ったあとの検知」。
+#   無料の非公開リポジトリでは、検査が赤でもマージを機械的に止められないので、送る前に止める。
+pre-commit:
+  parallel: true
+  commands:
+    secrets:
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh secrets-staged"
+    env:
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh env"
+pre-push:
+  commands:
+    secrets:
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh secrets-range origin/main..HEAD"
+    deps:
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh deps"
+    sast:
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh sast"
+    workflows:
+      glob: ".github/workflows/*"
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh workflows"
+# 手動で全部: lefthook run security
+security:
+  commands:
+    all:
+      run: "${SECURITY_BASELINE:-$HOME/01_Chifumi/01_work/projects/security-baseline}/scripts/run.sh all"

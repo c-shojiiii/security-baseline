@@ -1,0 +1,84 @@
+# 【共通 セキュリティ検査（再利用ワークフロー）】各PJから uses で呼ぶ。検査の中身は scripts/run.sh（ローカルと同じ）。
+# このファイルは .github/workflows/security.yml に置いて使う。権限は読み取りだけ。秘密（secrets）は渡さない・使わない。
+name: Security (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      baseline_ref:
+        description: "共通リポジトリのコミット番号（ルールとスクリプトを、呼ばれた版どおりに取得するため）"
+        required: true
+        type: string
+      full_history:
+        description: "秘密情報を全履歴で調べる（週1・初回用）"
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  security:
+    name: セキュリティ検査
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: 検査される側のコードを取得（全履歴）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 共通の検査ルールを取得（呼ばれた版どおり）
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: c-shojiiii/security-baseline
+          ref: ${{ inputs.baseline_ref }}
+          path: .security-baseline
+          persist-credentials: false
+
+      - name: 検査ツールを入れる（版を固定・配布元のチェックサムで検証）
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          OSV_VERSION: "2.7.1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gl.tgz
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" -o /tmp/gl.sum
+          (cd /tmp && grep " gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz\$" gl.sum | sed "s/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz/gl.tgz/" | sha256sum -c -)
+          tar -xzf /tmp/gl.tgz -C "$HOME/bin" gitleaks
+          curl -fsSL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" -o "$HOME/bin/osv-scanner"
+          curl -fsSL "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_SHA256SUMS" -o /tmp/osv.sum
+          (cd "$HOME/bin" && grep " osv-scanner_linux_amd64\$" /tmp/osv.sum | sed 's/osv-scanner_linux_amd64/osv-scanner/' | sha256sum -c -)
+          chmod +x "$HOME/bin/osv-scanner" "$HOME/bin/gitleaks"
+          pipx install "semgrep==1.189.0"
+          pipx install "zizmor==1.33.1"
+          bash <(curl -fsSL "https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash") 1.7.12 "$HOME/bin"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: 秘密情報（PR は差分、push・週1・手動は全履歴）
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          FULL: ${{ inputs.full_history }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$FULL" != "true" ]; then
+            .security-baseline/scripts/run.sh secrets-range "${BASE_SHA}..HEAD"
+          else
+            .security-baseline/scripts/run.sh secrets-all
+          fi
+
+      - name: 依存の脆弱性
+        run: .security-baseline/scripts/run.sh deps
+
+      - name: 静的解析
+        run: .security-baseline/scripts/run.sh sast
+
+      - name: 環境変数の漏れ
+        run: .security-baseline/scripts/run.sh env
+
+      - name: ワークフロー
+        run: .security-baseline/scripts/run.sh workflows

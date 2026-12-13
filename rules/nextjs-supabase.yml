@@ -1,0 +1,51 @@
+rules:
+  - id: client-component-uses-service-role
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Supabase の service_role 鍵はサーバー専用です。クライアント側のコードで参照しないでください（RLS を素通りします）。
+    pattern-either:
+      - pattern: process.env.SUPABASE_SERVICE_ROLE_KEY
+      - pattern: process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY
+    paths:
+      include:
+        - "**/components/**"
+        - "**/*.client.ts"
+        - "**/*.client.tsx"
+
+  - id: next-public-secret-name
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: NEXT_PUBLIC_ の変数はブラウザに丸見えです。秘密らしい名前（SECRET/PRIVATE/SERVICE_ROLE/PASSWORD）を付けないでください。
+    patterns:
+      - pattern-regex: 'NEXT_PUBLIC_[A-Z0-9_]*(SECRET|PRIVATE|SERVICE_ROLE|PASSWORD)[A-Z0-9_]*'
+
+  - id: dangerous-inner-html
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: dangerouslySetInnerHTML は XSS の入口になります。入力を無害化しているか確認してください。
+    pattern: <$X dangerouslySetInnerHTML={...} />
+
+  - id: eval-like
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: eval・new Function は使わないでください。
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+
+  - id: stripe-secret-in-client-bundle
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Stripe の秘密鍵（STRIPE_SECRET_KEY）をクライアント側のコードで使わないでください。
+    pattern: process.env.STRIPE_SECRET_KEY
+    paths:
+      include:
+        - "**/components/**"
+        - "**/*.client.ts"
+        - "**/*.client.tsx"
+
+  - id: cors-wildcard-with-credentials
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Access-Control-Allow-Origin に * を使っていないか確認してください（認証つきの API では危険）。
+    pattern: $H("Access-Control-Allow-Origin", "*")
