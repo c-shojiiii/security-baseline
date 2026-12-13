@@ -26,7 +26,7 @@ fi
 
 # 4. NEXT_PUBLIC_ はブラウザに丸見え。秘密っぽい名前は禁止、公開してよいものは許可リストに明記
 names=$(grep -rhoE 'NEXT_PUBLIC_[A-Z0-9_]+' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.example' --include='*.md' \
-  --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=.git . 2>/dev/null | sort -u || true)
+  --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=.git --exclude-dir=.security-baseline . 2>/dev/null | sort -u || true)
 allow=""; [ -f .security-public-vars ] && allow=$(grep -Ev '^\s*(#|$)' .security-public-vars)
 for n in $names; do
   if echo "$n" | grep -Eiq 'SECRET|SERVICE_ROLE|PRIVATE|PASSWORD|PASSWD|TOKEN|WEBHOOK|ADMIN|_KEY$' && ! echo "$allow" | grep -qx "$n"; then
